@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#6366f1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="RemindMe">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>RemindMe</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0f172a;--surface:#1e293b;--surface2:#273449;--border:rgba(255,255,255,0.08);
+  --accent:#6366f1;--accent-light:#818cf8;--accent-bg:rgba(99,102,241,0.12);
+  --text:#f1f5f9;--text2:#94a3b8;
+  --danger:#f87171;--danger-bg:rgba(248,113,113,0.12);
+  --warn:#fbbf24;--warn-bg:rgba(251,191,36,0.12);
+  --success:#34d399;--success-bg:rgba(52,211,153,0.12);
+  --policy:#a78bfa;--policy-bg:rgba(167,139,250,0.12);
+  --mobile:#38bdf8;--mobile-bg:rgba(56,189,248,0.12);
+  --radius:14px;
+  --safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px);
+}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);min-height:100dvh;display:flex;flex-direction:column;overflow-x:hidden;-webkit-tap-highlight-color:transparent}
+
+/* Header */
+.app-header{padding:calc(var(--safe-top) + 14px) 18px 14px;background:var(--bg);position:sticky;top:0;z-index:100;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.app-title{font-size:20px;font-weight:700;letter-spacing:-0.3px}
+.app-title span{color:var(--accent-light)}
+.header-actions{display:flex;gap:8px}
+
+/* Bottom nav */
+.bottom-nav{position:fixed;bottom:0;left:0;right:0;background:var(--surface);border-top:1px solid var(--border);display:flex;padding:0 4px calc(var(--safe-bottom)) ;z-index:100}
+.nav-tab{flex:1;padding:10px 4px 8px;text-align:center;font-size:11px;font-weight:500;color:var(--text2);border:none;background:none;cursor:pointer;position:relative;transition:color 0.2s;display:flex;flex-direction:column;align-items:center;gap:4px}
+.nav-tab.active{color:var(--accent-light)}
+.nav-tab svg{width:22px;height:22px}
+.nav-tab .tab-dot{width:4px;height:4px;border-radius:50%;background:var(--accent);display:none;margin:0 auto}
+.nav-tab.active .tab-dot{display:block}
+
+/* Content */
+.content{flex:1;padding:14px 14px calc(var(--safe-bottom) + 80px);overflow-y:auto}
+.view{display:none}.view.active{display:block}
+
+/* Section header */
+.section-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;margin-top:18px}
+.section-header:first-child{margin-top:0}
+.section-title{font-size:12px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:0.6px}
+
+/* Category badge */
+.cat-badge{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;padding:3px 9px;border-radius:20px;margin-bottom:8px}
+.cat-card{background:var(--accent-bg);color:var(--accent-light)}
+.cat-policy{background:var(--policy-bg);color:var(--policy)}
+.cat-mobile{background:var(--mobile-bg);color:var(--mobile)}
+
+/* Item cards */
+.item-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:15px;margin-bottom:10px;position:relative;overflow:hidden}
+.item-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:var(--item-color,var(--accent))}
+.item-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:10px}
+.item-name{font-size:16px;font-weight:600}
+.item-sub{font-size:12px;color:var(--text2);margin-top:2px}
+.item-actions{display:flex;gap:6px;flex-shrink:0}
+.icon-btn{width:30px;height:30px;border-radius:8px;border:1px solid var(--border);background:var(--surface2);color:var(--text2);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:14px}
+
+/* Stats row */
+.stats-row{display:grid;gap:8px}
+.stats-row.cols2{grid-template-columns:1fr 1fr}
+.stats-row.cols3{grid-template-columns:1fr 1fr 1fr}
+.stat{background:var(--surface2);border-radius:8px;padding:8px 10px;text-align:center}
+.stat-val{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat-label{font-size:10px;color:var(--text2);margin-top:2px}
+
+/* Due badge */
+.due-badge{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:500;padding:3px 9px;border-radius:20px;margin-top:10px}
+.due-urgent{background:var(--danger-bg);color:var(--danger)}
+.due-soon{background:var(--warn-bg);color:var(--warn)}
+.due-ok{background:var(--success-bg);color:var(--success)}
+.due-overdue{background:var(--danger-bg);color:var(--danger)}
+
+/* Notes */
+.item-notes{background:var(--surface2);border-radius:8px;padding:9px 11px;font-size:12px;color:var(--text2);line-height:1.5;margin-top:10px;white-space:pre-wrap}
+
+/* Empty */
+.empty-state{text-align:center;padding:48px 20px;color:var(--text2)}
+.empty-icon{font-size:44px;margin-bottom:14px;opacity:0.35}
+.empty-title{font-size:17px;font-weight:600;color:var(--text);margin-bottom:6px}
+.empty-sub{font-size:13px;line-height:1.5}
+
+/* FAB */
+.fab{position:fixed;bottom:calc(var(--safe-bottom) + 72px);right:18px;width:52px;height:52px;border-radius:26px;background:var(--accent);color:white;border:none;font-size:26px;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 20px rgba(99,102,241,0.45);z-index:90;transition:transform 0.15s,box-shadow 0.15s}
+.fab:active{transform:scale(0.93);box-shadow:0 2px 10px rgba(99,102,241,0.35)}
+
+/* Dashboard */
+.dash-summary{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:16px}
+.dash-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px}
+.dash-val{font-size:24px;font-weight:700;margin-bottom:3px}
+.dash-label{font-size:11px;color:var(--text2)}
+.dash-sections{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:16px}
+.dash-section-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:11px;text-align:center;cursor:pointer}
+.dash-section-icon{font-size:22px;margin-bottom:4px}
+.dash-section-label{font-size:11px;color:var(--text2);font-weight:500}
+.dash-section-count{font-size:18px;font-weight:700;margin-bottom:2px}
+
+/* Upcoming unified */
+.upcoming-item{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:13px 15px;margin-bottom:8px;display:flex;align-items:center;gap:12px}
+.upcoming-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.upcoming-info{flex:1;min-width:0}
+.upcoming-name{font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.upcoming-meta{font-size:11px;color:var(--text2);margin-top:2px}
+.upcoming-type{font-size:10px;font-weight:600;padding:2px 6px;border-radius:10px;margin-bottom:4px;display:inline-block}
+.upcoming-days-badge{font-size:12px;font-weight:600;padding:4px 9px;border-radius:20px;white-space:nowrap;flex-shrink:0}
+
+/* Install banner */
+.install-banner{background:var(--accent-bg);border:1px solid rgba(99,102,241,0.25);border-radius:var(--radius);padding:13px 15px;margin-bottom:14px;display:flex;align-items:center;gap:11px}
+.install-text{flex:1;font-size:12px;line-height:1.4}
+.install-text strong{color:var(--accent-light);display:block;margin-bottom:2px}
+.install-btn{background:var(--accent);color:white;border:none;border-radius:8px;padding:7px 13px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
+.install-close{background:none;border:none;color:var(--text2);font-size:18px;cursor:pointer;padding:0;line-height:1}
+
+/* Sheet overlay */
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);backdrop-filter:blur(4px);z-index:200;align-items:flex-end}
+.overlay.open{display:flex}
+.sheet{background:var(--surface);width:100%;border-radius:20px 20px 0 0;padding:0 18px calc(var(--safe-bottom) + 20px);max-height:93dvh;overflow-y:auto;animation:slideUp 0.28s cubic-bezier(0.32,0.72,0,1)}
+@keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+.sheet-handle{width:36px;height:4px;background:var(--border);border-radius:2px;margin:12px auto 18px}
+.sheet-title{font-size:18px;font-weight:700;margin-bottom:20px}
+
+/* Form */
+.form-group{margin-bottom:14px}
+.form-label{font-size:12px;font-weight:500;color:var(--text2);margin-bottom:5px;display:block}
+.form-input,.form-select,.form-textarea{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:10px;color:var(--text);font-size:16px;padding:11px 13px;outline:none;-webkit-appearance:none;transition:border-color 0.2s;font-family:inherit}
+.form-input:focus,.form-select:focus,.form-textarea:focus{border-color:var(--accent)}
+.form-select option{background:var(--surface)}
+.form-textarea{resize:vertical;min-height:72px}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+/* Color picker */
+.color-picker{display:flex;gap:9px;flex-wrap:wrap;margin-top:5px}
+.color-swatch{width:30px;height:30px;border-radius:50%;border:2px solid transparent;cursor:pointer;transition:transform 0.15s}
+.color-swatch.selected{border-color:white;transform:scale(1.18)}
+
+/* Segment control */
+.segment{display:flex;background:var(--surface2);border-radius:10px;padding:3px;gap:3px;margin-bottom:18px}
+.seg-btn{flex:1;padding:8px 6px;border-radius:8px;border:none;background:none;color:var(--text2);font-size:12px;font-weight:500;cursor:pointer;transition:all 0.2s;white-space:nowrap}
+.seg-btn.active{background:var(--accent);color:white}
+
+/* Buttons */
+.btn-row{display:flex;gap:9px;margin-top:20px}
+.btn{flex:1;padding:13px;border-radius:12px;font-size:16px;font-weight:600;border:none;cursor:pointer;transition:opacity 0.15s,transform 0.1s}
+.btn:active{transform:scale(0.97)}
+.btn-primary{background:var(--accent);color:white}
+.btn-ghost{background:var(--surface2);color:var(--text);border:1px solid var(--border)}
+.btn-danger-full{background:var(--danger-bg);color:var(--danger);border:1px solid rgba(248,113,113,0.2)}
+
+/* Confirm */
+.confirm-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:300;align-items:center;justify-content:center;padding:20px}
+.confirm-overlay.open{display:flex}
+.confirm-box{background:var(--surface);border-radius:16px;padding:22px;width:100%;max-width:300px;text-align:center}
+.confirm-title{font-size:16px;font-weight:600;margin-bottom:7px}
+.confirm-sub{font-size:13px;color:var(--text2);margin-bottom:18px}
+
+/* Notif */
+.notif-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;text-align:center;margin-bottom:16px}
+.notif-icon{font-size:38px;margin-bottom:10px}
+.notif-title{font-size:16px;font-weight:600;margin-bottom:7px}
+.notif-sub{font-size:13px;color:var(--text2);line-height:1.5;margin-bottom:14px}
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <div class="app-title">Remind<span>Me</span></div>
+  <div class="header-actions">
+    <button class="icon-btn" onclick="requestNotifPermission()" title="Enable notifications" style="width:36px;height:36px;font-size:16px;">🔔</button>
+  </div>
+</header>
+
+<main class="content">
+
+  <!-- ── DASHBOARD ── -->
+  <section class="view active" id="view-dashboard">
+    <div id="install-banner" class="install-banner" style="display:none">
+      <div style="font-size:22px">📲</div>
+      <div class="install-text"><strong>Install the app</strong>Get reminders even when the browser is closed</div>
+      <button class="install-btn" onclick="triggerInstall()">Install</button>
+      <button class="install-close" onclick="document.getElementById('install-banner').style.display='none'">×</button>
+    </div>
+
+    <div class="dash-summary">
+      <div class="dash-card">
+        <div class="dash-val" id="d-total">0</div>
+        <div class="dash-label">Total entries</div>
+      </div>
+      <div class="dash-card">
+        <div class="dash-val" style="color:var(--danger)" id="d-urgent">0</div>
+        <div class="dash-label">Due in ≤3 days</div>
+      </div>
+    </div>
+
+    <div class="dash-sections">
+      <div class="dash-section-card" onclick="switchToTab('cards')">
+        <div class="dash-section-icon">💳</div>
+        <div class="dash-section-count" id="d-cards">0</div>
+        <div class="dash-section-label">Credit cards</div>
+      </div>
+      <div class="dash-section-card" onclick="switchToTab('policy')">
+        <div class="dash-section-icon">🛡️</div>
+        <div class="dash-section-count" id="d-policies">0</div>
+        <div class="dash-section-label">Policies</div>
+      </div>
+      <div class="dash-section-card" onclick="switchToTab('mobile')">
+        <div class="dash-section-icon">📱</div>
+        <div class="dash-section-count" id="d-mobiles">0</div>
+        <div class="dash-section-label">Recharges</div>
+      </div>
+    </div>
+
+    <div class="section-header" style="margin-top:4px">
+      <div class="section-title">All upcoming</div>
+    </div>
+    <div id="dash-upcoming">
+      <div class="empty-state">
+        <div class="empty-icon">🎉</div>
+        <div class="empty-title">Nothing due soon</div>
+        <div class="empty-sub">Add cards, policies or mobile numbers to track due dates here.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── CARDS ── -->
+  <section class="view" id="view-cards">
+    <div id="cards-list"></div>
+  </section>
+
+  <!-- ── POLICY ── -->
+  <section class="view" id="view-policy">
+    <div id="policy-list"></div>
+  </section>
+
+  <!-- ── MOBILE ── -->
+  <section class="view" id="view-mobile">
+    <div id="mobile-list"></div>
+  </section>
+
+  <!-- ── REMINDERS ── -->
+  <section class="view" id="view-reminders">
+    <div class="notif-card">
+      <div class="notif-icon">🔔</div>
+      <div class="notif-title" id="notif-title">Enable reminders</div>
+      <div class="notif-sub" id="notif-sub">Allow notifications so RemindMe can alert you before payment due dates — even when the app is closed.</div>
+      <button class="btn btn-primary" onclick="requestNotifPermission()" id="notif-btn" style="max-width:220px;margin:0 auto;display:block">Allow notifications</button>
+    </div>
+    <div class="section-header"><div class="section-title">Scheduled reminders</div></div>
+    <div id="reminders-list"></div>
+  </section>
+
+</main>
+
+<!-- Bottom nav -->
+<nav class="bottom-nav">
+  <button class="nav-tab active" onclick="switchTab('dashboard',this)" id="tab-dashboard">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+    Home
+    <div class="tab-dot"></div>
+  </button>
+  <button class="nav-tab" onclick="switchTab('cards',this)" id="tab-cards">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+    Cards
+    <div class="tab-dot"></div>
+  </button>
+  <button class="nav-tab" onclick="switchTab('policy',this)" id="tab-policy">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+    Policy
+    <div class="tab-dot"></div>
+  </button>
+  <button class="nav-tab" onclick="switchTab('mobile',this)" id="tab-mobile">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="2" width="10" height="20" rx="2"/><line x1="12" y1="18" x2="12" y2="18.01"/></svg>
+    Mobile
+    <div class="tab-dot"></div>
+  </button>
+  <button class="nav-tab" onclick="switchTab('reminders',this)" id="tab-reminders">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+    Alerts
+    <div class="tab-dot"></div>
+  </button>
+</nav>
+
+<!-- FAB -->
+<button class="fab" id="fab-btn" onclick="openAddSheet()" aria-label="Add" style="display:none">+</button>
+
+<!-- ── ADD / EDIT SHEET ── -->
+<div class="overlay" id="sheet-overlay" onclick="closeSheet(event)">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title" id="sheet-title">Add</div>
+
+    <!-- Segment: card / policy / mobile -->
+    <div id="type-segment" class="segment">
+      <button class="seg-btn active" onclick="setFormType('card',this)">💳 Credit card</button>
+      <button class="seg-btn" onclick="setFormType('policy',this)">🛡️ Policy</button>
+      <button class="seg-btn" onclick="setFormType('mobile',this)">📱 Mobile</button>
+    </div>
+
+    <!-- CARD FIELDS -->
+    <div id="fields-card">
+      <div class="form-group"><label class="form-label">Card name *</label><input class="form-input" id="c-name" type="text" placeholder="e.g. HDFC Regalia" autocomplete="off"></div>
+      <div class="form-group"><label class="form-label">Bank name *</label><input class="form-input" id="c-bank" type="text" placeholder="e.g. HDFC Bank" autocomplete="off"></div>
+      <div class="form-group"><label class="form-label">Credit limit</label><input class="form-input" id="c-limit" type="number" placeholder="500000" inputmode="numeric"></div>
+      <div class="form-group"><label class="form-label">Due date *</label><input class="form-input" id="c-due" type="date" style="color-scheme:dark"></div>
+      <div class="form-group"><label class="form-label">Remind me (days before due)</label><input class="form-input" id="c-remind" type="number" min="1" max="30" placeholder="3" inputmode="numeric"></div>
+      <div class="form-group"><label class="form-label">Policy notes</label><textarea class="form-textarea" id="c-notes" placeholder="Lounge access, cashback rules, annual fee waiver..."></textarea></div>
+      <div class="form-group"><label class="form-label">Card color</label><div class="color-picker" id="c-colors"></div></div>
+    </div>
+
+    <!-- POLICY FIELDS -->
+    <div id="fields-policy" style="display:none">
+      <div class="form-group"><label class="form-label">Policy name *</label><input class="form-input" id="p-name" type="text" placeholder="e.g. LIC Jeevan Anand" autocomplete="off"></div>
+      <div class="form-group"><label class="form-label">Insurer / Company *</label><input class="form-input" id="p-company" type="text" placeholder="e.g. LIC, HDFC Life" autocomplete="off"></div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Policy number</label><input class="form-input" id="p-number" type="text" placeholder="Optional" autocomplete="off"></div>
+        <div class="form-group"><label class="form-label">Premium amount (₹)</label><input class="form-input" id="p-premium" type="number" placeholder="12000" inputmode="numeric"></div>
+      </div>
+      <div class="form-group"><label class="form-label">Payment frequency</label>
+        <select class="form-select" id="p-freq">
+          <option value="monthly">Monthly</option>
+          <option value="quarterly">Quarterly</option>
+          <option value="half-yearly">Half-yearly</option>
+          <option value="yearly" selected>Yearly</option>
+        </select>
+      </div>
+      <div class="form-group"><label class="form-label">Next payment due date *</label><input class="form-input" id="p-due" type="date" style="color-scheme:dark"></div>
+      <div class="form-group"><label class="form-label">Remind me (days before due)</label><input class="form-input" id="p-remind" type="number" min="1" max="60" placeholder="7" inputmode="numeric"></div>
+      <div class="form-group"><label class="form-label">Notes</label><textarea class="form-textarea" id="p-notes" placeholder="Coverage details, nominee, maturity date..."></textarea></div>
+      <div class="form-group"><label class="form-label">Color</label><div class="color-picker" id="p-colors"></div></div>
+    </div>
+
+    <!-- MOBILE FIELDS -->
+    <div id="fields-mobile" style="display:none">
+      <div class="form-group"><label class="form-label">Label / Name *</label><input class="form-input" id="m-name" type="text" placeholder="e.g. My Jio, Dad's Airtel" autocomplete="off"></div>
+      <div class="form-group"><label class="form-label">Mobile number *</label><input class="form-input" id="m-number" type="tel" placeholder="9876543210" inputmode="numeric" maxlength="15"></div>
+      <div class="form-group"><label class="form-label">Operator</label>
+        <select class="form-select" id="m-operator">
+          <option value="">Select operator</option>
+          <option>Jio</option><option>Airtel</option><option>Vi (Vodafone Idea)</option><option>BSNL</option><option>Other</option>
+        </select>
+      </div>
+      <div class="form-group"><label class="form-label">Last recharge date *</label><input class="form-input" id="m-last" type="date" style="color-scheme:dark"></div>
+      <div class="form-group"><label class="form-label">Next recharge date *</label><input class="form-input" id="m-next" type="date" style="color-scheme:dark"></div>
+      <div class="form-group"><label class="form-label">Recharge amount (₹)</label><input class="form-input" id="m-amount" type="number" placeholder="299" inputmode="numeric"></div>
+      <div class="form-group"><label class="form-label">Remind me (days before expiry)</label><input class="form-input" id="m-remind" type="number" min="1" max="30" placeholder="3" inputmode="numeric"></div>
+      <div class="form-group"><label class="form-label">Plan details</label><textarea class="form-textarea" id="m-notes" placeholder="2GB/day, unlimited calls, 84 days validity..."></textarea></div>
+      <div class="form-group"><label class="form-label">Color</label><div class="color-picker" id="m-colors"></div></div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-ghost" onclick="closeSheet()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveItem()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- CONFIRM DELETE -->
+<div class="confirm-overlay" id="confirm-overlay">
+  <div class="confirm-box">
+    <div class="confirm-title">Delete this entry?</div>
+    <div class="confirm-sub">This can't be undone.</div>
+    <div class="btn-row">
+      <button class="btn btn-ghost" onclick="closeConfirm()">Cancel</button>
+      <button class="btn btn-danger-full" onclick="confirmDelete()">Delete</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Data ──────────────────────────────────────────────────
+const COLORS=['#6366f1','#ec4899','#f59e0b','#10b981','#3b82f6','#8b5cf6','#ef4444','#14b8a6','#f97316','#06b6d4'];
+let cards   = JSON.parse(localStorage.getItem('rm_cards')   || '[]');
+let policies= JSON.parse(localStorage.getItem('rm_policies')|| '[]');
+let mobiles = JSON.parse(localStorage.getItem('rm_mobiles') || '[]');
+let editId=null, editType=null, deleteId=null, deleteType=null;
+let currentFormType='card';
+let deferredPrompt=null;
+
+// ── SW ───────────────────────────────────────────────────
+if('serviceWorker' in navigator) window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+
+// ── PWA install ──────────────────────────────────────────
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;document.getElementById('install-banner').style.display='flex'});
+window.addEventListener('appinstalled',()=>document.getElementById('install-banner').style.display='none');
+function triggerInstall(){if(deferredPrompt){deferredPrompt.prompt();deferredPrompt.userChoice.then(()=>deferredPrompt=null)}}
+
+// ── Helpers ───────────────────────────────────────────────
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+function today(){const d=new Date();d.setHours(0,0,0,0);return d}
+function daysUntil(dateStr){if(!dateStr)return 999;const t=today();const d=new Date(dateStr+'T00:00:00');return Math.round((d-t)/86400000)}
+function fmtDate(s){if(!s)return '—';const d=new Date(s+'T00:00:00');return d.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}
+function fmtAmt(n){if(!n)return '—';if(n>=100000)return '₹'+(n/100000).toFixed(n%100000===0?0:1)+'L';if(n>=1000)return '₹'+(n/1000).toFixed(n%1000===0?0:1)+'K';return '₹'+n}
+function dueBadge(days){
+  if(days<0) return `<span class="due-badge due-overdue">🔴 Overdue by ${Math.abs(days)}d</span>`;
+  if(days===0) return `<span class="due-badge due-urgent">🔴 Due today</span>`;
+  if(days<=3) return `<span class="due-badge due-urgent">⚠️ Due in ${days}d</span>`;
+  if(days<=7) return `<span class="due-badge due-soon">🕐 Due in ${days}d</span>`;
+  return `<span class="due-badge due-ok">✓ ${days}d away</span>`;
+}
+function daysBadgeStyle(days){
+  if(days<=3) return 'background:var(--danger-bg);color:var(--danger)';
+  if(days<=7) return 'background:var(--warn-bg);color:var(--warn)';
+  return 'background:var(--success-bg);color:var(--success)';
+}
+function daysLabel(days){
+  if(days<0) return `${Math.abs(days)}d overdue`;
+  if(days===0) return 'Today';
+  return `${days}d left`;
+}
+
+// ── Save ─────────────────────────────────────────────────
+function save(){
+  localStorage.setItem('rm_cards',JSON.stringify(cards));
+  localStorage.setItem('rm_policies',JSON.stringify(policies));
+  localStorage.setItem('rm_mobiles',JSON.stringify(mobiles));
+}
+
+// ── Tab switching ─────────────────────────────────────────
+let currentTab='dashboard';
+function switchTab(view,btn){
+  currentTab=view;
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('view-'+view).classList.add('active');
+  btn.classList.add('active');
+  const showFab=['cards','policy','mobile'].includes(view);
+  document.getElementById('fab-btn').style.display=showFab?'flex':'none';
+  if(view==='dashboard') renderDashboard();
+  else if(view==='cards') renderCards();
+  else if(view==='policy') renderPolicies();
+  else if(view==='mobile') renderMobiles();
+  else if(view==='reminders') renderReminders();
+}
+function switchToTab(view){
+  const btn=document.getElementById('tab-'+view);
+  switchTab(view,btn);
+}
+
+// ── Color picker ──────────────────────────────────────────
+function buildColors(containerId,selected){
+  document.getElementById(containerId).innerHTML=COLORS.map(c=>
+    `<div class="color-swatch${c===selected?' selected':''}" style="background:${c}" onclick="selColor('${containerId}','${c}',this)" data-color="${c}"></div>`
+  ).join('');
+}
+function selColor(cid,c,el){
+  document.querySelectorAll('#'+cid+' .color-swatch').forEach(s=>s.classList.remove('selected'));
+  el.classList.add('selected');
+}
+function getColor(cid){const s=document.querySelector('#'+cid+' .color-swatch.selected');return s?s.dataset.color:COLORS[0]}
+
+// ── Form type segment ─────────────────────────────────────
+function setFormType(type,btn){
+  currentFormType=type;
+  document.querySelectorAll('.seg-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('fields-card').style.display=type==='card'?'block':'none';
+  document.getElementById('fields-policy').style.display=type==='policy'?'block':'none';
+  document.getElementById('fields-mobile').style.display=type==='mobile'?'block':'none';
+}
+
+// ── Sheet open/close ──────────────────────────────────────
+function openAddSheet(){
+  editId=null;editType=null;
+  document.getElementById('sheet-title').textContent='Add new';
+  document.getElementById('type-segment').style.display='flex';
+
+  // Reset all fields
+  ['c-name','c-bank','c-limit','c-remind','c-notes','p-name','p-company','p-number','p-premium','p-remind','p-notes','m-name','m-number','m-amount','m-remind','m-notes'].forEach(id=>{const el=document.getElementById(id);if(el)el.value=''});
+  const def=new Date();def.setMonth(def.getMonth()+1);
+  const defStr=def.toISOString().split('T')[0];
+  document.getElementById('c-due').value=defStr;
+  document.getElementById('p-due').value=defStr;
+  // mobile: last=today, next=today+28
+  const tod=new Date().toISOString().split('T')[0];
+  document.getElementById('m-last').value=tod;
+  const nx=new Date();nx.setDate(nx.getDate()+28);
+  document.getElementById('m-next').value=nx.toISOString().split('T')[0];
+  document.getElementById('p-freq').value='yearly';
+  document.getElementById('m-operator').value='';
+
+  buildColors('c-colors',COLORS[0]);
+  buildColors('p-colors',COLORS[2]);
+  buildColors('m-colors',COLORS[3]);
+
+  // Set segment based on current tab
+  const typeMap={cards:'card',policy:'policy',mobile:'mobile'};
+  const defType=typeMap[currentTab]||'card';
+  const segBtns=document.querySelectorAll('.seg-btn');
+  setFormType(defType,segBtns[defType==='card'?0:defType==='policy'?1:2]);
+
+  document.getElementById('sheet-overlay').classList.add('open');
+}
+
+function openEditSheet(type,id){
+  editId=id; editType=type;
+  document.getElementById('sheet-title').textContent='Edit';
+  document.getElementById('type-segment').style.display='none';
+  // Show only relevant fields
+  document.getElementById('fields-card').style.display=type==='card'?'block':'none';
+  document.getElementById('fields-policy').style.display=type==='policy'?'block':'none';
+  document.getElementById('fields-mobile').style.display=type==='mobile'?'block':'none';
+  currentFormType=type;
+
+  if(type==='card'){
+    const c=cards.find(x=>x.id===id);
+    document.getElementById('c-name').value=c.name||'';
+    document.getElementById('c-bank').value=c.bank||'';
+    document.getElementById('c-limit').value=c.limit||'';
+    document.getElementById('c-due').value=c.due||'';
+    document.getElementById('c-remind').value=c.remind||'';
+    document.getElementById('c-notes').value=c.notes||'';
+    buildColors('c-colors',c.color||COLORS[0]);
+  } else if(type==='policy'){
+    const p=policies.find(x=>x.id===id);
+    document.getElementById('p-name').value=p.name||'';
+    document.getElementById('p-company').value=p.company||'';
+    document.getElementById('p-number').value=p.number||'';
+    document.getElementById('p-premium').value=p.premium||'';
+    document.getElementById('p-freq').value=p.freq||'yearly';
+    document.getElementById('p-due').value=p.due||'';
+    document.getElementById('p-remind').value=p.remind||'';
+    document.getElementById('p-notes').value=p.notes||'';
+    buildColors('p-colors',p.color||COLORS[2]);
+  } else {
+    const m=mobiles.find(x=>x.id===id);
+    document.getElementById('m-name').value=m.name||'';
+    document.getElementById('m-number').value=m.number||'';
+    document.getElementById('m-operator').value=m.operator||'';
+    document.getElementById('m-last').value=m.last||'';
+    document.getElementById('m-next').value=m.next||'';
+    document.getElementById('m-amount').value=m.amount||'';
+    document.getElementById('m-remind').value=m.remind||'';
+    document.getElementById('m-notes').value=m.notes||'';
+    buildColors('m-colors',m.color||COLORS[3]);
+  }
+  document.getElementById('sheet-overlay').classList.add('open');
+}
+
+function closeSheet(e){
+  if(e&&e.target!==document.getElementById('sheet-overlay'))return;
+  document.getElementById('sheet-overlay').classList.remove('open');
+}
+
+// ── Save item ─────────────────────────────────────────────
+function saveItem(){
+  if(currentFormType==='card') saveCard();
+  else if(currentFormType==='policy') savePolicy();
+  else saveRecharge();
+}
+
+function saveCard(){
+  const name=document.getElementById('c-name').value.trim();
+  const bank=document.getElementById('c-bank').value.trim();
+  const limit=parseInt(document.getElementById('c-limit').value)||0;
+  const due=document.getElementById('c-due').value;
+  const remind=parseInt(document.getElementById('c-remind').value)||3;
+  const notes=document.getElementById('c-notes').value.trim();
+  const color=getColor('c-colors');
+  if(!name||!bank||!due){alert('Fill in card name, bank and due date.');return}
+  const obj={name,bank,limit,due,remind,notes,color};
+  if(editId){const i=cards.findIndex(x=>x.id===editId);if(i!==-1)cards[i]={...cards[i],...obj}}
+  else cards.push({id:Date.now().toString(),...obj});
+  save();closeSheetDone();renderCards();renderDashboard();scheduleNotifications();
+}
+
+function savePolicy(){
+  const name=document.getElementById('p-name').value.trim();
+  const company=document.getElementById('p-company').value.trim();
+  const number=document.getElementById('p-number').value.trim();
+  const premium=parseInt(document.getElementById('p-premium').value)||0;
+  const freq=document.getElementById('p-freq').value;
+  const due=document.getElementById('p-due').value;
+  const remind=parseInt(document.getElementById('p-remind').value)||7;
+  const notes=document.getElementById('p-notes').value.trim();
+  const color=getColor('p-colors');
+  if(!name||!company||!due){alert('Fill in policy name, company and due date.');return}
+  const obj={name,company,number,premium,freq,due,remind,notes,color};
+  if(editId){const i=policies.findIndex(x=>x.id===editId);if(i!==-1)policies[i]={...policies[i],...obj}}
+  else policies.push({id:Date.now().toString(),...obj});
+  save();closeSheetDone();renderPolicies();renderDashboard();scheduleNotifications();
+}
+
+function saveRecharge(){
+  const name=document.getElementById('m-name').value.trim();
+  const number=document.getElementById('m-number').value.trim();
+  const operator=document.getElementById('m-operator').value;
+  const last=document.getElementById('m-last').value;
+  const next=document.getElementById('m-next').value;
+  const amount=parseInt(document.getElementById('m-amount').value)||0;
+  const remind=parseInt(document.getElementById('m-remind').value)||3;
+  const notes=document.getElementById('m-notes').value.trim();
+  const color=getColor('m-colors');
+  if(!name||!number||!next){alert('Fill in name, mobile number and next recharge date.');return}
+  const obj={name,number,operator,last,next,amount,remind,notes,color};
+  if(editId){const i=mobiles.findIndex(x=>x.id===editId);if(i!==-1)mobiles[i]={...mobiles[i],...obj}}
+  else mobiles.push({id:Date.now().toString(),...obj});
+  save();closeSheetDone();renderMobiles();renderDashboard();scheduleNotifications();
+}
+
+function closeSheetDone(){document.getElementById('sheet-overlay').classList.remove('open')}
+
+// ── Delete ────────────────────────────────────────────────
+function askDelete(type,id){deleteType=type;deleteId=id;document.getElementById('confirm-overlay').classList.add('open')}
+function closeConfirm(){document.getElementById('confirm-overlay').classList.remove('open');deleteId=null;deleteType=null}
+function confirmDelete(){
+  if(deleteType==='card') cards=cards.filter(x=>x.id!==deleteId);
+  else if(deleteType==='policy') policies=policies.filter(x=>x.id!==deleteId);
+  else mobiles=mobiles.filter(x=>x.id!==deleteId);
+  save();closeConfirm();renderDashboard();
+  if(deleteType==='card') renderCards();
+  else if(deleteType==='policy') renderPolicies();
+  else renderMobiles();
+}
+
+// ── Render: Dashboard ─────────────────────────────────────
+function renderDashboard(){
+  const allItems=[
+    ...cards.map(c=>({...c,type:'card',due:c.due})),
+    ...policies.map(p=>({...p,type:'policy',due:p.due})),
+    ...mobiles.map(m=>({...m,type:'mobile',due:m.next}))
+  ].map(x=>({...x,days:daysUntil(x.due)})).sort((a,b)=>a.days-b.days);
+
+  document.getElementById('d-total').textContent=cards.length+policies.length+mobiles.length;
+  document.getElementById('d-urgent').textContent=allItems.filter(x=>x.days<=3).length;
+  document.getElementById('d-cards').textContent=cards.length;
+  document.getElementById('d-policies').textContent=policies.length;
+  document.getElementById('d-mobiles').textContent=mobiles.length;
+
+  const el=document.getElementById('dash-upcoming');
+  if(!allItems.length){
+    el.innerHTML=`<div class="empty-state"><div class="empty-icon">🎉</div><div class="empty-title">Nothing due soon</div><div class="empty-sub">Add cards, policies or mobile numbers to see upcoming dates.</div></div>`;
+    return;
+  }
+  const typeInfo={card:{icon:'💳',label:'Credit card',col:'var(--accent-light)'},policy:{icon:'🛡️',label:'Policy',col:'var(--policy)'},mobile:{icon:'📱',label:'Mobile',col:'var(--mobile)'}};
+  el.innerHTML=allItems.map(x=>{
+    const ti=typeInfo[x.type];
+    const ds=daysBadgeStyle(x.days);
+    return`<div class="upcoming-item">
+      <div class="upcoming-dot" style="background:${x.color||ti.col}"></div>
+      <div class="upcoming-info">
+        <span class="upcoming-type" style="background:${x.type==='card'?'var(--accent-bg)':x.type==='policy'?'var(--policy-bg)':'var(--mobile-bg)'};color:${ti.col}">${ti.icon} ${ti.label}</span>
+        <div class="upcoming-name">${esc(x.name)}</div>
+        <div class="upcoming-meta">${x.type==='card'?esc(x.bank):x.type==='policy'?esc(x.company):esc(x.number)} · ${fmtDate(x.due)}</div>
+      </div>
+      <div class="upcoming-days-badge" style="${ds}">${daysLabel(x.days)}</div>
+    </div>`;
+  }).join('');
+}
+
+// ── Render: Cards ─────────────────────────────────────────
+function renderCards(){
+  const el=document.getElementById('cards-list');
+  if(!cards.length){
+    el.innerHTML=`<div class="empty-state"><div class="empty-icon">💳</div><div class="empty-title">No credit cards</div><div class="empty-sub">Tap + to add your first credit card.</div></div>`;
+    return;
+  }
+  el.innerHTML=`<div class="section-header"><div class="section-title">Credit cards (${cards.length})</div></div>`+
+  cards.map(c=>{
+    const days=daysUntil(c.due);
+    return`<div class="item-card" style="--item-color:${c.color||'var(--accent)'}">
+      <div class="item-header">
+        <div><div class="item-name">${esc(c.name)}</div><div class="item-sub">${esc(c.bank)}</div></div>
+        <div class="item-actions"><button class="icon-btn" onclick="openEditSheet('card','${c.id}')">✏️</button><button class="icon-btn" onclick="askDelete('card','${c.id}')">🗑️</button></div>
+      </div>
+      <div class="stats-row cols3">
+        <div class="stat"><div class="stat-val">${fmtAmt(c.limit)}</div><div class="stat-label">Limit</div></div>
+        <div class="stat"><div class="stat-val" style="font-size:11px">${fmtDate(c.due)}</div><div class="stat-label">Due date</div></div>
+        <div class="stat"><div class="stat-val">${c.remind||3}d</div><div class="stat-label">Reminder</div></div>
+      </div>
+      ${dueBadge(days)}
+      ${c.notes?`<div class="item-notes">${esc(c.notes)}</div>`:''}
+    </div>`;
+  }).join('');
+}
+
+// ── Render: Policies ──────────────────────────────────────
+function renderPolicies(){
+  const el=document.getElementById('policy-list');
+  if(!policies.length){
+    el.innerHTML=`<div class="empty-state"><div class="empty-icon">🛡️</div><div class="empty-title">No policies added</div><div class="empty-sub">Tap + to add insurance or investment policy reminders.</div></div>`;
+    return;
+  }
+  const freqLabel={monthly:'Monthly',quarterly:'Quarterly','half-yearly':'Half-yearly',yearly:'Yearly'};
+  el.innerHTML=`<div class="section-header"><div class="section-title">Policies (${policies.length})</div></div>`+
+  policies.map(p=>{
+    const days=daysUntil(p.due);
+    return`<div class="item-card" style="--item-color:${p.color||'var(--policy)'}">
+      <div class="item-header">
+        <div><div class="item-name">${esc(p.name)}</div><div class="item-sub">${esc(p.company)}${p.number?' · '+esc(p.number):''}</div></div>
+        <div class="item-actions"><button class="icon-btn" onclick="openEditSheet('policy','${p.id}')">✏️</button><button class="icon-btn" onclick="askDelete('policy','${p.id}')">🗑️</button></div>
+      </div>
+      <div class="stats-row cols3">
+        <div class="stat"><div class="stat-val">${fmtAmt(p.premium)}</div><div class="stat-label">Premium</div></div>
+        <div class="stat"><div class="stat-val" style="font-size:11px">${fmtDate(p.due)}</div><div class="stat-label">Next due</div></div>
+        <div class="stat"><div class="stat-val">${freqLabel[p.freq]||p.freq}</div><div class="stat-label">Frequency</div></div>
+      </div>
+      ${dueBadge(days)}
+      ${p.notes?`<div class="item-notes">${esc(p.notes)}</div>`:''}
+    </div>`;
+  }).join('');
+}
+
+// ── Render: Mobiles ───────────────────────────────────────
+function renderMobiles(){
+  const el=document.getElementById('mobile-list');
+  if(!mobiles.length){
+    el.innerHTML=`<div class="empty-state"><div class="empty-icon">📱</div><div class="empty-title">No mobile numbers</div><div class="empty-sub">Tap + to add mobile recharge reminders.</div></div>`;
+    return;
+  }
+  el.innerHTML=`<div class="section-header"><div class="section-title">Mobile recharges (${mobiles.length})</div></div>`+
+  mobiles.map(m=>{
+    const days=daysUntil(m.next);
+    return`<div class="item-card" style="--item-color:${m.color||'var(--mobile)'}">
+      <div class="item-header">
+        <div><div class="item-name">${esc(m.name)}</div><div class="item-sub">${esc(m.number)}${m.operator?' · '+esc(m.operator):''}</div></div>
+        <div class="item-actions"><button class="icon-btn" onclick="openEditSheet('mobile','${m.id}')">✏️</button><button class="icon-btn" onclick="askDelete('mobile','${m.id}')">🗑️</button></div>
+      </div>
+      <div class="stats-row cols2" style="margin-bottom:6px">
+        <div class="stat"><div class="stat-val" style="font-size:11px">${fmtDate(m.last)}</div><div class="stat-label">Last recharge</div></div>
+        <div class="stat"><div class="stat-val" style="font-size:11px">${fmtDate(m.next)}</div><div class="stat-label">Next recharge</div></div>
+      </div>
+      <div class="stats-row cols2">
+        <div class="stat"><div class="stat-val">${fmtAmt(m.amount)}</div><div class="stat-label">Amount</div></div>
+        <div class="stat"><div class="stat-val">${m.remind||3}d</div><div class="stat-label">Reminder</div></div>
+      </div>
+      ${dueBadge(days)}
+      ${m.notes?`<div class="item-notes">${esc(m.notes)}</div>`:''}
+    </div>`;
+  }).join('');
+}
+
+// ── Render: Reminders ─────────────────────────────────────
+function renderReminders(){
+  const perm=Notification.permission;
+  const title=document.getElementById('notif-title');
+  const sub=document.getElementById('notif-sub');
+  const btn=document.getElementById('notif-btn');
+  if(perm==='granted'){title.textContent='Reminders enabled ✓';sub.textContent="You'll receive notifications before each due date.";btn.textContent='Send test notification';btn.onclick=sendTestNotif}
+  else if(perm==='denied'){title.textContent='Notifications blocked';sub.textContent='Go to your browser / phone settings to allow notifications for this app.';btn.style.display='none'}
+
+  const allItems=[
+    ...cards.map(c=>({...c,type:'card',dueDate:c.due,remind:c.remind||3,sub:c.bank})),
+    ...policies.map(p=>({...p,type:'policy',dueDate:p.due,remind:p.remind||7,sub:p.company})),
+    ...mobiles.map(m=>({...m,type:'mobile',dueDate:m.next,remind:m.remind||3,sub:m.number}))
+  ].map(x=>({...x,days:daysUntil(x.dueDate)})).sort((a,b)=>a.days-b.days);
+
+  const el=document.getElementById('reminders-list');
+  if(!allItems.length){
+    el.innerHTML=`<div class="empty-state"><div class="empty-icon">📅</div><div class="empty-title">No reminders set</div><div class="empty-sub">Add items to see your reminder schedule here.</div></div>`;
+    return;
+  }
+  const typeIcon={card:'💳',policy:'🛡️',mobile:'📱'};
+  el.innerHTML=allItems.map(x=>{
+    const remindsIn=x.days-x.remind;
+    const remindText=remindsIn<=0?'Reminder due or firing soon':`Reminder fires in ${remindsIn}d`;
+    return`<div class="upcoming-item">
+      <div class="upcoming-dot" style="background:${x.color||'var(--accent)'}"></div>
+      <div class="upcoming-info">
+        <div class="upcoming-name">${typeIcon[x.type]} ${esc(x.name)}</div>
+        <div class="upcoming-meta">${esc(x.sub)} · ${x.remind}d before · ${remindText}</div>
+      </div>
+      <div class="upcoming-days-badge" style="${daysBadgeStyle(x.days)}">${daysLabel(x.days)}</div>
+    </div>`;
+  }).join('');
+}
+
+// ── Notifications ─────────────────────────────────────────
+async function requestNotifPermission(){
+  if(!('Notification' in window)){alert("Install the app first for notification support.");return}
+  const perm=await Notification.requestPermission();
+  if(perm==='granted'){scheduleNotifications();renderReminders()}else renderReminders();
+}
+
+function scheduleNotifications(){
+  if(Notification.permission!=='granted')return;
+  const existing=JSON.parse(sessionStorage.getItem('rm_timers')||'[]');
+  existing.forEach(id=>clearTimeout(id));
+  const timers=[];
+  const allItems=[
+    ...cards.map(c=>({name:c.name,sub:c.bank,due:c.due,remind:c.remind||3,icon:'💳'})),
+    ...policies.map(p=>({name:p.name,sub:p.company,due:p.due,remind:p.remind||7,icon:'🛡️'})),
+    ...mobiles.map(m=>({name:m.name,sub:m.number,due:m.next,remind:m.remind||3,icon:'📱'}))
+  ];
+  allItems.forEach(item=>{
+    const days=daysUntil(item.due);
+    const remindDays=item.remind;
+    const ms=(days-remindDays)*86400000;
+    if(ms>0&&ms<14*86400000){
+      timers.push(setTimeout(()=>{
+        new Notification(`${item.icon} ${item.name}`,{body:`${item.sub} — due in ${remindDays} day${remindDays===1?'':'s'} on ${fmtDate(item.due)}.`,icon:'./icon-192.png'});
+      },ms));
+    } else if(ms<=0&&days<=remindDays){
+      setTimeout(()=>{
+        new Notification(`${item.icon} ${item.name}`,{body:`${item.sub} — due ${days<=0?'today or overdue':'soon'} on ${fmtDate(item.due)}.`,icon:'./icon-192.png'});
+      },1500);
+    }
+  });
+  sessionStorage.setItem('rm_timers',JSON.stringify(timers));
+}
+
+function sendTestNotif(){
+  if(Notification.permission==='granted')
+    new Notification('🔔 RemindMe test',{body:'Notifications are working! You\'ll be reminded before each due date.',icon:'./icon-192.png'});
+}
+
+// ── Init ──────────────────────────────────────────────────
+renderDashboard();
+if(Notification.permission==='granted') scheduleNotifications();
+setInterval(()=>{const n=new Date();if(n.getHours()===8&&n.getMinutes()===0)scheduleNotifications()},60000);
+</script>
+</body>
+</html>

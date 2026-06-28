@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#6366f1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="CardReminder">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>CardReminder</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0f172a;
+    --surface: #1e293b;
+    --surface2: #273449;
+    --border: rgba(255,255,255,0.08);
+    --accent: #6366f1;
+    --accent-light: #818cf8;
+    --accent-bg: rgba(99,102,241,0.12);
+    --text: #f1f5f9;
+    --text2: #94a3b8;
+    --danger: #f87171;
+    --danger-bg: rgba(248,113,113,0.12);
+    --warn: #fbbf24;
+    --warn-bg: rgba(251,191,36,0.12);
+    --success: #34d399;
+    --success-bg: rgba(52,211,153,0.12);
+    --radius: 14px;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* ── Header ── */
+  .app-header {
+    padding: calc(var(--safe-top) + 16px) 20px 16px;
+    background: var(--bg);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .app-title { font-size: 20px; font-weight: 700; letter-spacing: -0.3px; }
+  .app-title span { color: var(--accent-light); }
+
+  /* ── Nav tabs ── */
+  .nav-tabs {
+    display: flex;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+    padding: 0 4px;
+  }
+  .nav-tab {
+    flex: 1;
+    padding: 12px 8px;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text2);
+    border: none;
+    background: none;
+    cursor: pointer;
+    position: relative;
+    transition: color 0.2s;
+  }
+  .nav-tab.active { color: var(--accent-light); }
+  .nav-tab.active::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 20%; right: 20%;
+    height: 2px;
+    background: var(--accent);
+    border-radius: 2px 2px 0 0;
+  }
+  .nav-tab svg { display: block; margin: 0 auto 4px; }
+
+  /* ── Content ── */
+  .content { flex: 1; padding: 16px 16px calc(var(--safe-bottom) + 16px); overflow-y: auto; }
+  .view { display: none; }
+  .view.active { display: block; }
+
+  /* ── Cards list ── */
+  .section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .section-title { font-size: 15px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: 0.5px; }
+
+  .card-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 12px;
+    position: relative;
+    overflow: hidden;
+  }
+  .card-item::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: var(--card-color, var(--accent));
+  }
+  .card-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 12px; }
+  .card-name { font-size: 17px; font-weight: 600; }
+  .card-bank { font-size: 13px; color: var(--text2); margin-top: 2px; }
+  .card-actions { display: flex; gap: 8px; }
+  .icon-btn {
+    width: 32px; height: 32px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    color: var(--text2);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    font-size: 16px;
+  }
+  .card-stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .stat { text-align: center; }
+  .stat-val { font-size: 15px; font-weight: 600; }
+  .stat-label { font-size: 11px; color: var(--text2); margin-top: 2px; }
+
+  .due-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 12px; font-weight: 500;
+    padding: 3px 8px; border-radius: 20px;
+    margin-top: 10px;
+  }
+  .due-urgent { background: var(--danger-bg); color: var(--danger); }
+  .due-soon   { background: var(--warn-bg);   color: var(--warn); }
+  .due-ok     { background: var(--success-bg); color: var(--success); }
+
+  .empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--text2);
+  }
+  .empty-icon { font-size: 48px; margin-bottom: 16px; opacity: 0.4; }
+  .empty-title { font-size: 18px; font-weight: 600; color: var(--text); margin-bottom: 8px; }
+  .empty-sub { font-size: 14px; line-height: 1.5; }
+
+  /* ── FAB ── */
+  .fab {
+    position: fixed;
+    bottom: calc(var(--safe-bottom) + 24px);
+    right: 20px;
+    width: 56px; height: 56px;
+    border-radius: 28px;
+    background: var(--accent);
+    color: white;
+    border: none;
+    font-size: 26px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 4px 20px rgba(99,102,241,0.45);
+    z-index: 90;
+    transition: transform 0.15s, box-shadow 0.15s;
+  }
+  .fab:active { transform: scale(0.93); box-shadow: 0 2px 10px rgba(99,102,241,0.35); }
+
+  /* ── Modal / Sheet ── */
+  .overlay {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.6);
+    backdrop-filter: blur(4px);
+    z-index: 200;
+    align-items: flex-end;
+  }
+  .overlay.open { display: flex; }
+  .sheet {
+    background: var(--surface);
+    width: 100%;
+    border-radius: 20px 20px 0 0;
+    padding: 0 20px calc(var(--safe-bottom) + 24px);
+    max-height: 92dvh;
+    overflow-y: auto;
+    animation: slideUp 0.3s cubic-bezier(0.32,0.72,0,1);
+  }
+  @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+  .sheet-handle {
+    width: 36px; height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    margin: 12px auto 20px;
+  }
+  .sheet-title { font-size: 19px; font-weight: 700; margin-bottom: 24px; }
+
+  /* ── Form ── */
+  .form-group { margin-bottom: 16px; }
+  .form-label { font-size: 13px; font-weight: 500; color: var(--text2); margin-bottom: 6px; display: block; }
+  .form-input, .form-select {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    font-size: 16px;
+    padding: 12px 14px;
+    outline: none;
+    -webkit-appearance: none;
+    transition: border-color 0.2s;
+  }
+  .form-input:focus, .form-select:focus { border-color: var(--accent); }
+  .form-select option { background: var(--surface); }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  .color-picker { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+  .color-swatch {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    cursor: pointer;
+    transition: transform 0.15s;
+  }
+  .color-swatch.selected { border-color: white; transform: scale(1.15); }
+
+  .btn-row { display: flex; gap: 10px; margin-top: 24px; }
+  .btn {
+    flex: 1; padding: 14px;
+    border-radius: 12px;
+    font-size: 16px; font-weight: 600;
+    border: none; cursor: pointer;
+    transition: opacity 0.15s, transform 0.1s;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn-primary { background: var(--accent); color: white; }
+  .btn-ghost { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  .btn-danger { background: var(--danger-bg); color: var(--danger); border: 1px solid rgba(248,113,113,0.2); }
+
+  /* ── Dashboard ── */
+  .summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+  .summary-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+  }
+  .summary-val { font-size: 26px; font-weight: 700; margin-bottom: 4px; }
+  .summary-label { font-size: 12px; color: var(--text2); }
+
+  .upcoming-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .upcoming-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .upcoming-info { flex: 1; }
+  .upcoming-name { font-size: 15px; font-weight: 500; }
+  .upcoming-detail { font-size: 12px; color: var(--text2); margin-top: 2px; }
+  .upcoming-days {
+    font-size: 13px; font-weight: 600;
+    padding: 4px 10px; border-radius: 20px;
+  }
+
+  /* ── Install banner ── */
+  .install-banner {
+    background: var(--accent-bg);
+    border: 1px solid rgba(99,102,241,0.25);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .install-text { flex: 1; font-size: 13px; line-height: 1.4; }
+  .install-text strong { color: var(--accent-light); display: block; margin-bottom: 2px; }
+  .install-btn {
+    background: var(--accent);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-size: 13px; font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .install-close {
+    background: none; border: none;
+    color: var(--text2); font-size: 18px; cursor: pointer;
+    padding: 0; line-height: 1;
+  }
+
+  /* ── Notifications info ── */
+  .notif-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    text-align: center;
+  }
+  .notif-icon { font-size: 40px; margin-bottom: 12px; }
+  .notif-title { font-size: 17px; font-weight: 600; margin-bottom: 8px; }
+  .notif-sub { font-size: 14px; color: var(--text2); line-height: 1.5; margin-bottom: 16px; }
+
+  /* ── Policy notes ── */
+  .policy-notes {
+    background: var(--surface2);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 13px;
+    color: var(--text2);
+    line-height: 1.5;
+    margin-top: 10px;
+    white-space: pre-wrap;
+  }
+
+  /* ── Confirm dialog ── */
+  .confirm-overlay {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.7);
+    z-index: 300;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .confirm-overlay.open { display: flex; }
+  .confirm-box {
+    background: var(--surface);
+    border-radius: 16px;
+    padding: 24px;
+    width: 100%; max-width: 320px;
+    text-align: center;
+  }
+  .confirm-title { font-size: 17px; font-weight: 600; margin-bottom: 8px; }
+  .confirm-sub { font-size: 14px; color: var(--text2); margin-bottom: 20px; }
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <div>
+    <div class="app-title">Card<span>Reminder</span></div>
+  </div>
+  <button class="icon-btn" onclick="requestNotifPermission()" title="Enable reminders" style="width:38px;height:38px;font-size:18px;">🔔</button>
+</header>
+
+<nav class="nav-tabs">
+  <button class="nav-tab active" onclick="switchTab('dashboard', this)">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+    Dashboard
+  </button>
+  <button class="nav-tab" onclick="switchTab('cards', this)">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+    Cards
+  </button>
+  <button class="nav-tab" onclick="switchTab('reminders', this)">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+    Reminders
+  </button>
+</nav>
+
+<main class="content">
+
+  <!-- DASHBOARD -->
+  <section class="view active" id="view-dashboard">
+    <div id="install-banner" class="install-banner" style="display:none">
+      <div style="font-size:24px">📲</div>
+      <div class="install-text">
+        <strong>Install the app</strong>
+        Get reminders even when offline
+      </div>
+      <button class="install-btn" onclick="triggerInstall()">Install</button>
+      <button class="install-close" onclick="document.getElementById('install-banner').style.display='none'">×</button>
+    </div>
+
+    <div class="summary-grid">
+      <div class="summary-card">
+        <div class="summary-val" id="dash-total-cards">0</div>
+        <div class="summary-label">Total cards</div>
+      </div>
+      <div class="summary-card">
+        <div class="summary-val" style="color:var(--danger)" id="dash-urgent">0</div>
+        <div class="summary-label">Due in ≤3 days</div>
+      </div>
+      <div class="summary-card">
+        <div class="summary-val" style="color:var(--warn)" id="dash-soon">0</div>
+        <div class="summary-label">Due in ≤7 days</div>
+      </div>
+      <div class="summary-card">
+        <div class="summary-val" id="dash-limit">₹0</div>
+        <div class="summary-label">Total credit limit</div>
+      </div>
+    </div>
+
+    <div class="section-header">
+      <div class="section-title">Upcoming due dates</div>
+    </div>
+    <div id="upcoming-list">
+      <div class="empty-state">
+        <div class="empty-icon">🎉</div>
+        <div class="empty-title">No upcoming dues</div>
+        <div class="empty-sub">Add your cards to see upcoming due dates here.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CARDS -->
+  <section class="view" id="view-cards">
+    <div class="section-header">
+      <div class="section-title">My Cards</div>
+    </div>
+    <div id="cards-list">
+      <div class="empty-state">
+        <div class="empty-icon">💳</div>
+        <div class="empty-title">No cards added</div>
+        <div class="empty-sub">Tap the + button below to add your first credit card.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- REMINDERS -->
+  <section class="view" id="view-reminders">
+    <div class="notif-card" id="notif-status-card">
+      <div class="notif-icon">🔔</div>
+      <div class="notif-title" id="notif-title">Enable reminders</div>
+      <div class="notif-sub" id="notif-sub">Allow notifications so CardReminder can alert you before payment due dates — even when the app is closed.</div>
+      <button class="btn btn-primary" onclick="requestNotifPermission()" id="notif-btn">Allow notifications</button>
+    </div>
+
+    <div style="margin-top: 20px;">
+      <div class="section-header">
+        <div class="section-title">Scheduled reminders</div>
+      </div>
+      <div id="reminders-list">
+        <div class="empty-state">
+          <div class="empty-icon">📅</div>
+          <div class="empty-title">No reminders set</div>
+          <div class="empty-sub">Add cards with reminder days to see your schedule here.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- FAB -->
+<button class="fab" onclick="openAddSheet()" aria-label="Add card" id="fab-btn">+</button>
+
+<!-- ADD / EDIT SHEET -->
+<div class="overlay" id="sheet-overlay" onclick="closeSheet(event)">
+  <div class="sheet" id="main-sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title" id="sheet-title">Add card</div>
+
+    <div class="form-group">
+      <label class="form-label">Card name *</label>
+      <input class="form-input" id="f-name" type="text" placeholder="e.g. HDFC Regalia" autocomplete="off">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Bank name *</label>
+      <input class="form-input" id="f-bank" type="text" placeholder="e.g. HDFC Bank" autocomplete="off">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Credit limit *</label>
+        <input class="form-input" id="f-limit" type="number" placeholder="500000" inputmode="numeric">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Due date (day of month) *</label>
+        <input class="form-input" id="f-due" type="number" min="1" max="31" placeholder="15" inputmode="numeric">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Remind me (days before due)</label>
+      <input class="form-input" id="f-remind" type="number" min="1" max="30" placeholder="e.g. 3" inputmode="numeric">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Policy notes</label>
+      <textarea class="form-input" id="f-notes" rows="3" placeholder="Lounge access, cashback rules, annual fee waiver condition..."></textarea>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Card color</label>
+      <div class="color-picker" id="color-picker"></div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-ghost" onclick="closeSheet()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveCard()">Save card</button>
+    </div>
+  </div>
+</div>
+
+<!-- CONFIRM DELETE -->
+<div class="confirm-overlay" id="confirm-overlay">
+  <div class="confirm-box">
+    <div class="confirm-title">Delete card?</div>
+    <div class="confirm-sub">This will also remove all reminders for this card. This can't be undone.</div>
+    <div class="btn-row">
+      <button class="btn btn-ghost" onclick="closeConfirm()">Cancel</button>
+      <button class="btn btn-danger" onclick="confirmDelete()">Delete</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── State ──────────────────────────────────────────────
+const COLORS = ['#6366f1','#ec4899','#f59e0b','#10b981','#3b82f6','#8b5cf6','#ef4444','#14b8a6'];
+let cards = JSON.parse(localStorage.getItem('cr_cards') || '[]');
+let editId = null;
+let deleteId = null;
+let deferredPrompt = null;
+
+// ── Service Worker ──────────────────────────────────────
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+
+// ── PWA Install ─────────────────────────────────────────
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  document.getElementById('install-banner').style.display = 'flex';
+});
+window.addEventListener('appinstalled', () => {
+  document.getElementById('install-banner').style.display = 'none';
+});
+
+function triggerInstall() {
+  if (deferredPrompt) {
+    deferredPrompt.prompt();
+    deferredPrompt.userChoice.then(() => { deferredPrompt = null; });
+  }
+}
+
+// ── Tab switching ────────────────────────────────────────
+function switchTab(view, btn) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('view-' + view).classList.add('active');
+  btn.classList.add('active');
+  document.getElementById('fab-btn').style.display = view === 'cards' ? 'flex' : 'none';
+  if (view === 'dashboard') renderDashboard();
+  if (view === 'cards') renderCards();
+  if (view === 'reminders') renderReminders();
+}
+
+// ── Color picker ─────────────────────────────────────────
+function buildColorPicker(selected) {
+  const cp = document.getElementById('color-picker');
+  cp.innerHTML = COLORS.map(c =>
+    `<div class="color-swatch${c===selected?' selected':''}" style="background:${c}" onclick="selectColor('${c}',this)" data-color="${c}"></div>`
+  ).join('');
+}
+function selectColor(c, el) {
+  document.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('selected'));
+  el.classList.add('selected');
+}
+function getSelectedColor() {
+  const s = document.querySelector('.color-swatch.selected');
+  return s ? s.dataset.color : COLORS[0];
+}
+
+// ── Sheet ────────────────────────────────────────────────
+function openAddSheet() {
+  editId = null;
+  document.getElementById('sheet-title').textContent = 'Add card';
+  document.getElementById('f-name').value = '';
+  document.getElementById('f-bank').value = '';
+  document.getElementById('f-limit').value = '';
+  document.getElementById('f-due').value = '';
+  document.getElementById('f-remind').value = '';
+  document.getElementById('f-notes').value = '';
+  buildColorPicker(COLORS[0]);
+  document.getElementById('sheet-overlay').classList.add('open');
+}
+function openEditSheet(id) {
+  const card = cards.find(c => c.id === id);
+  if (!card) return;
+  editId = id;
+  document.getElementById('sheet-title').textContent = 'Edit card';
+  document.getElementById('f-name').value = card.name;
+  document.getElementById('f-bank').value = card.bank;
+  document.getElementById('f-limit').value = card.limit;
+  document.getElementById('f-due').value = card.due;
+  document.getElementById('f-remind').value = card.remind || '';
+  document.getElementById('f-notes').value = card.notes || '';
+  buildColorPicker(card.color || COLORS[0]);
+  document.getElementById('sheet-overlay').classList.add('open');
+}
+function closeSheet(e) {
+  if (e && e.target !== document.getElementById('sheet-overlay')) return;
+  document.getElementById('sheet-overlay').classList.remove('open');
+}
+function saveCard() {
+  const name = document.getElementById('f-name').value.trim();
+  const bank = document.getElementById('f-bank').value.trim();
+  const limit = parseInt(document.getElementById('f-limit').value) || 0;
+  const due = parseInt(document.getElementById('f-due').value);
+  const remind = parseInt(document.getElementById('f-remind').value) || 3;
+  const notes = document.getElementById('f-notes').value.trim();
+  const color = getSelectedColor();
+
+  if (!name || !bank || !due || due < 1 || due > 31) {
+    alert('Please fill in card name, bank, and a valid due date (1–31).');
+    return;
+  }
+
+  if (editId) {
+    const idx = cards.findIndex(c => c.id === editId);
+    if (idx !== -1) cards[idx] = { ...cards[idx], name, bank, limit, due, remind, notes, color };
+  } else {
+    cards.push({ id: Date.now().toString(), name, bank, limit, due, remind, notes, color });
+  }
+
+  save();
+  document.getElementById('sheet-overlay').classList.remove('open');
+  renderCards();
+  renderDashboard();
+  scheduleNotifications();
+}
+
+// ── Delete ───────────────────────────────────────────────
+function openDeleteConfirm(id) {
+  deleteId = id;
+  document.getElementById('confirm-overlay').classList.add('open');
+}
+function closeConfirm() {
+  document.getElementById('confirm-overlay').classList.remove('open');
+  deleteId = null;
+}
+function confirmDelete() {
+  cards = cards.filter(c => c.id !== deleteId);
+  save();
+  closeConfirm();
+  renderCards();
+  renderDashboard();
+}
+
+// ── Persistence ──────────────────────────────────────────
+function save() {
+  localStorage.setItem('cr_cards', JSON.stringify(cards));
+}
+
+// ── Helpers ──────────────────────────────────────────────
+function daysUntilDue(dueDay) {
+  const today = new Date();
+  const yr = today.getFullYear(), mo = today.getMonth();
+  let next = new Date(yr, mo, dueDay);
+  if (next <= today) next = new Date(yr, mo + 1, dueDay);
+  const diff = Math.round((next - today) / 86400000);
+  return diff;
+}
+function fmtLimit(n) {
+  if (n >= 100000) return '₹' + (n/100000).toFixed(n % 100000 === 0 ? 0 : 1) + 'L';
+  if (n >= 1000) return '₹' + (n/1000).toFixed(n % 1000 === 0 ? 0 : 1) + 'K';
+  return '₹' + n;
+}
+function dueBadge(days) {
+  if (days <= 3) return `<span class="due-badge due-urgent">⚠️ Due in ${days} day${days===1?'':'s'}</span>`;
+  if (days <= 7) return `<span class="due-badge due-soon">🕐 Due in ${days} days</span>`;
+  return `<span class="due-badge due-ok">✓ Due in ${days} days</span>`;
+}
+function ordinal(n) {
+  const s = ['th','st','nd','rd'], v = n % 100;
+  return n + (s[(v-20)%10] || s[v] || s[0]);
+}
+
+// ── Render: Cards ────────────────────────────────────────
+function renderCards() {
+  const el = document.getElementById('cards-list');
+  if (!cards.length) {
+    el.innerHTML = `<div class="empty-state"><div class="empty-icon">💳</div><div class="empty-title">No cards added</div><div class="empty-sub">Tap the + button below to add your first credit card.</div></div>`;
+    return;
+  }
+  el.innerHTML = cards.map(c => {
+    const days = daysUntilDue(c.due);
+    return `
+    <div class="card-item" style="--card-color:${c.color||'var(--accent)'}">
+      <div class="card-header">
+        <div>
+          <div class="card-name">${esc(c.name)}</div>
+          <div class="card-bank">${esc(c.bank)}</div>
+        </div>
+        <div class="card-actions">
+          <button class="icon-btn" onclick="openEditSheet('${c.id}')" aria-label="Edit">✏️</button>
+          <button class="icon-btn" onclick="openDeleteConfirm('${c.id}')" aria-label="Delete">🗑️</button>
+        </div>
+      </div>
+      <div class="card-stats">
+        <div class="stat">
+          <div class="stat-val">${fmtLimit(c.limit)}</div>
+          <div class="stat-label">Credit limit</div>
+        </div>
+        <div class="stat">
+          <div class="stat-val">${ordinal(c.due)}</div>
+          <div class="stat-label">Due day</div>
+        </div>
+        <div class="stat">
+          <div class="stat-val">${c.remind || 3}d</div>
+          <div class="stat-label">Reminder</div>
+        </div>
+      </div>
+      ${dueBadge(days)}
+      ${c.notes ? `<div class="policy-notes">${esc(c.notes)}</div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+// ── Render: Dashboard ─────────────────────────────────────
+function renderDashboard() {
+  const sorted = [...cards].map(c => ({ ...c, days: daysUntilDue(c.due) })).sort((a,b) => a.days-b.days);
+  document.getElementById('dash-total-cards').textContent = cards.length;
+  document.getElementById('dash-urgent').textContent = cards.filter(c => daysUntilDue(c.due) <= 3).length;
+  document.getElementById('dash-soon').textContent = cards.filter(c => { const d = daysUntilDue(c.due); return d > 3 && d <= 7; }).length;
+  const totalLimit = cards.reduce((s, c) => s + (c.limit||0), 0);
+  document.getElementById('dash-limit').textContent = fmtLimit(totalLimit);
+
+  const el = document.getElementById('upcoming-list');
+  if (!sorted.length) {
+    el.innerHTML = `<div class="empty-state"><div class="empty-icon">🎉</div><div class="empty-title">No upcoming dues</div><div class="empty-sub">Add your cards to track due dates here.</div></div>`;
+    return;
+  }
+  el.innerHTML = sorted.map(c => {
+    let daysClass = 'due-ok', daysLabel = `${c.days}d left`;
+    if (c.days <= 3) { daysClass = 'due-urgent'; }
+    else if (c.days <= 7) { daysClass = 'due-soon'; }
+    return `
+    <div class="upcoming-item">
+      <div class="upcoming-dot" style="background:${c.color||'var(--accent)'}"></div>
+      <div class="upcoming-info">
+        <div class="upcoming-name">${esc(c.name)}</div>
+        <div class="upcoming-detail">${esc(c.bank)} · Due on the ${ordinal(c.due)}</div>
+      </div>
+      <div class="upcoming-days ${daysClass}" style="background: var(--${daysClass==='due-urgent'?'danger':daysClass==='due-soon'?'warn':'success'}-bg); color: var(--${daysClass==='due-urgent'?'danger':daysClass==='due-soon'?'warn':'success'})">${daysLabel}</div>
+    </div>`;
+  }).join('');
+}
+
+// ── Render: Reminders ─────────────────────────────────────
+function renderReminders() {
+  const perm = Notification.permission;
+  const title = document.getElementById('notif-title');
+  const sub = document.getElementById('notif-sub');
+  const btn = document.getElementById('notif-btn');
+
+  if (perm === 'granted') {
+    title.textContent = 'Reminders enabled ✓';
+    sub.textContent = 'You\'ll receive a notification before each card\'s due date based on your reminder setting.';
+    btn.textContent = 'Send a test reminder';
+    btn.onclick = sendTestNotif;
+  } else if (perm === 'denied') {
+    title.textContent = 'Notifications blocked';
+    sub.textContent = 'Notifications are blocked. Go to your browser or phone settings to allow notifications for this app.';
+    btn.style.display = 'none';
+  }
+
+  const el = document.getElementById('reminders-list');
+  if (!cards.length) {
+    el.innerHTML = `<div class="empty-state"><div class="empty-icon">📅</div><div class="empty-title">No reminders set</div><div class="empty-sub">Add cards with reminder days to see your schedule here.</div></div>`;
+    return;
+  }
+  el.innerHTML = cards.map(c => {
+    const days = daysUntilDue(c.due);
+    const remindDay = days - (c.remind || 3);
+    const remindIn = remindDay <= 0 ? 'reminder is today or overdue' : `reminder in ${remindDay} day${remindDay===1?'':'s'}`;
+    return `
+    <div class="upcoming-item">
+      <div class="upcoming-dot" style="background:${c.color||'var(--accent)'}"></div>
+      <div class="upcoming-info">
+        <div class="upcoming-name">${esc(c.name)}</div>
+        <div class="upcoming-detail">${c.remind||3} days before the ${ordinal(c.due)} · ${remindIn}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── Notifications ─────────────────────────────────────────
+async function requestNotifPermission() {
+  if (!('Notification' in window)) {
+    alert('Your browser doesn\'t support notifications. Install the app first for best results.');
+    return;
+  }
+  const perm = await Notification.requestPermission();
+  if (perm === 'granted') {
+    scheduleNotifications();
+    renderReminders();
+  } else {
+    renderReminders();
+  }
+}
+
+function scheduleNotifications() {
+  if (Notification.permission !== 'granted') return;
+  // Clear existing timers stored in sessionStorage
+  const existing = JSON.parse(sessionStorage.getItem('cr_timers') || '[]');
+  existing.forEach(id => clearTimeout(id));
+  const timers = [];
+
+  cards.forEach(card => {
+    const days = daysUntilDue(card.due);
+    const remindDays = card.remind || 3;
+    const msUntilReminder = (days - remindDays) * 86400000;
+
+    if (msUntilReminder > 0 && msUntilReminder < 7 * 86400000) {
+      const tid = setTimeout(() => {
+        new Notification(`💳 ${card.name} due soon`, {
+          body: `${card.bank} payment due in ${remindDays} day${remindDays===1?'':'s'} (${ordinal(card.due)}).`,
+          icon: './icon-192.png',
+          badge: './icon-192.png'
+        });
+      }, msUntilReminder);
+      timers.push(tid);
+    } else if (msUntilReminder <= 0 && days <= remindDays) {
+      // Due now or overdue — fire immediately
+      setTimeout(() => {
+        new Notification(`⚠️ ${card.name} due in ${days} day${days===1?'':'s'}!`, {
+          body: `${card.bank} payment is due on the ${ordinal(card.due)}.`,
+          icon: './icon-192.png',
+          badge: './icon-192.png'
+        });
+      }, 1000);
+    }
+  });
+
+  sessionStorage.setItem('cr_timers', JSON.stringify(timers));
+}
+
+function sendTestNotif() {
+  if (Notification.permission === 'granted') {
+    new Notification('🔔 CardReminder test', {
+      body: 'Notifications are working! You\'ll be reminded before each card\'s due date.',
+      icon: './icon-192.png'
+    });
+  }
+}
+
+// ── Escape HTML ───────────────────────────────────────────
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── Init ──────────────────────────────────────────────────
+renderDashboard();
+renderCards();
+if (Notification.permission === 'granted') scheduleNotifications();
+
+// Daily check at midnight
+setInterval(() => {
+  const now = new Date();
+  if (now.getHours() === 8 && now.getMinutes() === 0) scheduleNotifications();
+}, 60000);
+</script>
+</body>
+</html>
