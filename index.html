@@ -171,9 +171,13 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 <body>
 
 <header class="app-header">
-  <div class="app-title">Remind<span>Me</span></div>
+  <div>
+    <div class="app-title">Remind<span>Me</span></div>
+    <div id="header-email" style="font-size:10px;color:var(--text2);margin-top:1px"></div>
+  </div>
   <div class="header-actions">
     <button class="icon-btn" onclick="requestNotifPermission()" title="Enable notifications" style="width:36px;height:36px;font-size:16px;">🔔</button>
+    <button class="icon-btn" onclick="logout()" title="Sign out" style="width:36px;height:36px;font-size:14px;">🚪</button>
   </div>
 </header>
 
@@ -374,14 +378,49 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 </div>
 
 <script>
+// ── Auth ───────────────────────────────────────────────────
+let currentUser = null;
+
+async function checkAuth() {
+  try {
+    const res  = await fetch('/auth/me');
+    const data = await res.json();
+    if (!data.loggedIn) {
+      window.location.href = '/auth.html';
+      return false;
+    }
+    currentUser = data.email;
+    document.getElementById('header-email').textContent = data.email;
+    return true;
+  } catch {
+    window.location.href = '/auth.html';
+    return false;
+  }
+}
+
+async function logout() {
+  await fetch('/auth/logout', { method: 'POST' });
+  window.location.href = '/auth.html';
+}
+
 // ── Data ──────────────────────────────────────────────────
 const COLORS=['#6366f1','#ec4899','#f59e0b','#10b981','#3b82f6','#8b5cf6','#ef4444','#14b8a6','#f97316','#06b6d4'];
-let cards   = JSON.parse(localStorage.getItem('rm_cards')   || '[]');
-let policies= JSON.parse(localStorage.getItem('rm_policies')|| '[]');
-let mobiles = JSON.parse(localStorage.getItem('rm_mobiles') || '[]');
+let cards   = [];
+let policies= [];
+let mobiles = [];
 let editId=null, editType=null, deleteId=null, deleteType=null;
 let currentFormType='card';
 let deferredPrompt=null;
+
+async function apiPost(url, body) {
+  return fetch(url, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
+}
+async function apiPut(url, body) {
+  return fetch(url, { method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
+}
+async function apiDelete(url) {
+  return fetch(url, { method:'DELETE' });
+}
 
 // ── SW ───────────────────────────────────────────────────
 if('serviceWorker' in navigator) window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
@@ -415,11 +454,14 @@ function daysLabel(days){
   return `${days}d left`;
 }
 
-// ── Save ─────────────────────────────────────────────────
-function save(){
-  localStorage.setItem('rm_cards',JSON.stringify(cards));
-  localStorage.setItem('rm_policies',JSON.stringify(policies));
-  localStorage.setItem('rm_mobiles',JSON.stringify(mobiles));
+// ── Load data from server ─────────────────────────────────
+async function loadData(){
+  const [cr, pr, mr] = await Promise.all([
+    fetch('/api/cards'), fetch('/api/policies'), fetch('/api/mobiles')
+  ]);
+  cards    = await cr.json();
+  policies = await pr.json();
+  mobiles  = await mr.json();
 }
 
 // ── Tab switching ─────────────────────────────────────────
@@ -555,7 +597,7 @@ function saveItem(){
   else saveRecharge();
 }
 
-function saveCard(){
+async function saveCard(){
   const name=document.getElementById('c-name').value.trim();
   const bank=document.getElementById('c-bank').value.trim();
   const limit=parseInt(document.getElementById('c-limit').value)||0;
@@ -564,13 +606,18 @@ function saveCard(){
   const notes=document.getElementById('c-notes').value.trim();
   const color=getColor('c-colors');
   if(!name||!bank||!due){alert('Fill in card name, bank and due date.');return}
-  const obj={name,bank,limit,due,remind,notes,color};
-  if(editId){const i=cards.findIndex(x=>x.id===editId);if(i!==-1)cards[i]={...cards[i],...obj}}
-  else cards.push({id:Date.now().toString(),...obj});
-  save();closeSheetDone();renderCards();renderDashboard();scheduleNotifications();
+  const body={name,bank,limit,due,remind,notes,color};
+  try{
+    const res=editId ? await apiPut(`/api/cards/${editId}`,body) : await apiPost('/api/cards',body);
+    const data=await res.json();
+    if(!res.ok){alert(data.error||'Failed to save.');return}
+    if(editId){const i=cards.findIndex(x=>x.id===editId);if(i!==-1)cards[i]=data}
+    else cards.push(data);
+  }catch{alert('Network error. Please try again.');return}
+  closeSheetDone();renderCards();renderDashboard();scheduleNotifications();
 }
 
-function savePolicy(){
+async function savePolicy(){
   const name=document.getElementById('p-name').value.trim();
   const company=document.getElementById('p-company').value.trim();
   const number=document.getElementById('p-number').value.trim();
@@ -581,13 +628,18 @@ function savePolicy(){
   const notes=document.getElementById('p-notes').value.trim();
   const color=getColor('p-colors');
   if(!name||!company||!due){alert('Fill in policy name, company and due date.');return}
-  const obj={name,company,number,premium,freq,due,remind,notes,color};
-  if(editId){const i=policies.findIndex(x=>x.id===editId);if(i!==-1)policies[i]={...policies[i],...obj}}
-  else policies.push({id:Date.now().toString(),...obj});
-  save();closeSheetDone();renderPolicies();renderDashboard();scheduleNotifications();
+  const body={name,company,number,premium,freq,due,remind,notes,color};
+  try{
+    const res=editId ? await apiPut(`/api/policies/${editId}`,body) : await apiPost('/api/policies',body);
+    const data=await res.json();
+    if(!res.ok){alert(data.error||'Failed to save.');return}
+    if(editId){const i=policies.findIndex(x=>x.id===editId);if(i!==-1)policies[i]=data}
+    else policies.push(data);
+  }catch{alert('Network error. Please try again.');return}
+  closeSheetDone();renderPolicies();renderDashboard();scheduleNotifications();
 }
 
-function saveRecharge(){
+async function saveRecharge(){
   const name=document.getElementById('m-name').value.trim();
   const number=document.getElementById('m-number').value.trim();
   const operator=document.getElementById('m-operator').value;
@@ -598,10 +650,15 @@ function saveRecharge(){
   const notes=document.getElementById('m-notes').value.trim();
   const color=getColor('m-colors');
   if(!name||!number||!next){alert('Fill in name, mobile number and next recharge date.');return}
-  const obj={name,number,operator,last,next,amount,remind,notes,color};
-  if(editId){const i=mobiles.findIndex(x=>x.id===editId);if(i!==-1)mobiles[i]={...mobiles[i],...obj}}
-  else mobiles.push({id:Date.now().toString(),...obj});
-  save();closeSheetDone();renderMobiles();renderDashboard();scheduleNotifications();
+  const body={name,number,operator,last,next,amount,remind,notes,color};
+  try{
+    const res=editId ? await apiPut(`/api/mobiles/${editId}`,body) : await apiPost('/api/mobiles',body);
+    const data=await res.json();
+    if(!res.ok){alert(data.error||'Failed to save.');return}
+    if(editId){const i=mobiles.findIndex(x=>x.id===editId);if(i!==-1)mobiles[i]=data}
+    else mobiles.push(data);
+  }catch{alert('Network error. Please try again.');return}
+  closeSheetDone();renderMobiles();renderDashboard();scheduleNotifications();
 }
 
 function closeSheetDone(){document.getElementById('sheet-overlay').classList.remove('open')}
@@ -609,11 +666,16 @@ function closeSheetDone(){document.getElementById('sheet-overlay').classList.rem
 // ── Delete ────────────────────────────────────────────────
 function askDelete(type,id){deleteType=type;deleteId=id;document.getElementById('confirm-overlay').classList.add('open')}
 function closeConfirm(){document.getElementById('confirm-overlay').classList.remove('open');deleteId=null;deleteType=null}
-function confirmDelete(){
+async function confirmDelete(){
+  const endpoint=deleteType==='card'?'cards':deleteType==='policy'?'policies':'mobiles';
+  try{
+    const res=await apiDelete(`/api/${endpoint}/${deleteId}`);
+    if(!res.ok){const d=await res.json();alert(d.error||'Failed to delete.');closeConfirm();return}
+  }catch{alert('Network error. Please try again.');closeConfirm();return}
   if(deleteType==='card') cards=cards.filter(x=>x.id!==deleteId);
   else if(deleteType==='policy') policies=policies.filter(x=>x.id!==deleteId);
   else mobiles=mobiles.filter(x=>x.id!==deleteId);
-  save();closeConfirm();renderDashboard();
+  closeConfirm();renderDashboard();
   if(deleteType==='card') renderCards();
   else if(deleteType==='policy') renderPolicies();
   else renderMobiles();
@@ -811,9 +873,14 @@ function sendTestNotif(){
 }
 
 // ── Init ──────────────────────────────────────────────────
-renderDashboard();
-if(Notification.permission==='granted') scheduleNotifications();
-setInterval(()=>{const n=new Date();if(n.getHours()===8&&n.getMinutes()===0)scheduleNotifications()},60000);
+(async () => {
+  const ok = await checkAuth();
+  if (!ok) return;
+  loadData();
+  renderDashboard();
+  if(Notification.permission==='granted') scheduleNotifications();
+  setInterval(()=>{const n=new Date();if(n.getHours()===8&&n.getMinutes()===0)scheduleNotifications()},60000);
+})();
 </script>
 </body>
 </html>
