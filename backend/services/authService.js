@@ -36,4 +36,21 @@ async function login(email, password) {
   return { id: rows[0].id, email: rows[0].email };
 }
 
-module.exports = { signup, login };
+async function resetPassword(email, newPassword) {
+  if (!email || !newPassword) throw { status: 400, message: 'Email and new password are required.' };
+  if (newPassword.length < 6)  throw { status: 400, message: 'Password must be at least 6 characters.' };
+
+  const [rows] = await getDb().execute(
+    'SELECT id FROM users WHERE email = ?',
+    [email.toLowerCase().trim()]
+  );
+  if (!rows.length) throw { status: 404, message: 'No account found with that email.' };
+
+  const hash = await bcrypt.hash(newPassword, 10);
+  await getDb().execute(
+    'UPDATE users SET password_hash = ? WHERE id = ?',
+    [hash, rows[0].id]
+  );
+}
+
+module.exports = { signup, login, resetPassword };

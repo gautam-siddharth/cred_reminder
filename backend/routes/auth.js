@@ -29,6 +29,15 @@ router.post('/login', async (req, res) => {
   }
 });
 
+router.post('/reset-password', async (req, res) => {
+  try {
+    await authService.resetPassword(req.body.email, req.body.newPassword);
+    res.json({ ok: true, message: 'Password reset. You can now sign in.' });
+  } catch (err) {
+    res.status(err.status || 500).json({ error: err.message || 'Server error.' });
+  }
+});
+
 router.post('/logout', (req, res) => {
   req.session.destroy(err => {
     if (err) return res.status(500).json({ error: 'Logout failed.' });
